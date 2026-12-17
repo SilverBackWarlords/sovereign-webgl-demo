@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sovereign 3D WebGL Landing &amp; USDC Checkout</title>
+  <style>
+    :root {
+      --bg: #050811;
+      --panel: rgba(12, 19, 36, 0.82);
+      --panel-solid: #0f172a;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --btn: #2563eb;
+      --btn-hover: #1d4ed8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    #glCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      display: block;
+    }
+
+    .scene-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 20%, rgba(56, 189, 248, 0.12), transparent 55%),
+        linear-gradient(to bottom, rgba(5, 8, 17, 0.25), rgba(5, 8, 17, 0.78));
+    }
+
+    .page {
+      position: relative;
+      z-index: 2;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 24px 18px 80px;
+    }
+
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      margin-bottom: 34px;
+    }
+
+    .brand {
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      font-size: 15px;
+      color: #fff;
+    }
+
+    .brand span { color: var(--accent); }
+
+    .nav-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .hero {
+      text-align: center;
+      max-width: 740px;
+      margin: 24px auto 44px;
+      padding: 28px 20px;
+      border-radius: 22px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: clamp(28px, 5vw, 46px);
+      line-height: 1.15;
+      margin-bottom: 14px;
+      color: #fff;
+    }
+
+    .hero p {
+      color: #cbd5e1;
+      font-size: 16px;
+      margin-bottom: 22px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 11px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    button:active { transform: scale(0.98); }
+
+    .btn-primary { background: var(--btn); }
+    .btn-primary:hover { background: var(--btn-hover); }
+
+    .btn-ghost {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .btn-ghost:hover { border-color: var(--accent); }
+
+    .tiers {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+      margin-bottom: 32px;
+    }
+
+    .tier {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .tier.featured {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 12px 36px rgba(2, 132, 199, 0.16);
+    }
+
+    .tier-name { font-size: 18px; font-weight: 700; color: #fff; }
+    .tier-price { font-size: 28px; font-weight: 800; color: var(--accent); margin: 6px 0 10px; }
+    .tier-desc { font-size: 14px; color: var(--muted); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: var(--panel-solid);
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 24px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .close-btn {
+      background: #1e293b;
+      padding: 6px 11px;
+      font-size: 13px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: var(--bg);
+      color: #fff;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      display: none;
+      word-break: break-word;
+    }
+
+    .status.show { display: block; }
+    .status.ok { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.45); color: #bbf7d0; }
+    .status.warn { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .status.err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+
+    .receipt {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px dashed #334155;
+      font-size: 12px;
+      display: none;
+      word-break: break-word;
+    }
+
+    .receipt.show { display: block; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+  <div class="scene-vignette"></div>
+
+  <div class="page">
+    <nav>
+      <div class="brand">SOVEREIGN <span>3D</span></div>
+      <div class="nav-right">
+        <span class="pill" id="netPill">Base (8453)</span>
+        <span class="pill" id="acctPill">Wallet: Ready</span>
+        <button class="btn-ghost" type="button" id="pulseBtn">Pulse Field</button>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <div class="eyebrow">Interactive WebGL &bull; Base Native USDC</div>
+      <h1>3D Spatial Presence Meets Direct Onchain Checkout</h1>
+      <p>
+        Move your cursor or tap to bend the live WebGL field, switch modes, and test
+        direct native <strong>USDC</strong> checkout on <strong>Base</strong>.
+      </p>
+      <div class="controls-row">
+        <button class="btn-primary" type="button" id="openCheckoutHero">Open USDC Checkout</button>
+        <button class="btn-ghost" type="button" id="modeBtn">Shader Mode: Wave</button>
+      </div>
+    </section>
+
+    <section class="tiers" id="tierGrid"></section>
+  </div>
+
+  <div class="modal-backdrop" id="checkoutModal" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="modalTitle">Base USDC Checkout</h2>
+        <button class="close-btn" type="button" id="closeModalBtn">Close</button>
+      </div>
+      <label for="toWallet">Merchant Receiving Address (Base)</label>
+      <input id="toWallet" type="text" value="0x31bF822e7BF37e78468FdDAc5a551edFd79dD9a4" />
+      <label for="usdcAmt">Amount (USDC)</label>
+      <input id="usdcAmt" type="number" step="0.01" min="0.01" value="29.00" />
+      <div class="controls-row" style="justify-content:flex-start;">
+        <button class="btn-ghost" type="button" id="connectWalletBtn">1. Connect</button>
+        <button class="btn-ghost" type="button" id="switchBaseBtn">2. Base Network</button>
+        <button class="btn-primary" type="button" id="sendUsdcBtn">3. Send USDC</button>
+      </div>
+      <div class="status" id="modalStatus"></div>
+      <div class="receipt" id="modalReceipt"></div>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      merchantWallet: "0x31bF822e7BF37e78468FdDAc5a551edFd79dD9a4",
+      baseChainIdHex: "0x2105",
+      baseChainParams: {
+        chainId: "0x2105",
+        chainName: "Base",
+        nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
+        rpcUrls: ["https://mainnet.base.org"],
+        blockExplorerUrls: ["https://basescan.org"]
+      },
+      usdcAddress: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      usdcDecimals: 6,
+      tiers: [
+        { name: "WebGL Starter", price: "19.00", featured: false, desc: "Interactive shader background + single-page landing layout." },
+        { name: "Sovereign Pro", price: "29.00", featured: true, desc: "Full WebGL landing template, pulse controls & Base USDC checkout." },
+        { name: "Creator Studio", price: "49.00", featured: false, desc: "Multi-tier storefront layout + custom brand config workflow." }
+      ]
+    };
+
+    // --- WebGL Particle & Wave Field ---
+    const canvas = document.getElementById("glCanvas");
+    const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+
+    let pointer = { x: 0.0, y: 0.0 };
+    let pulseBoost = 0.0;
+    let shaderMode = 0; // 0 = Wave, 1 = Vortex
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("pointermove", (e) => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
+    });
+
+    if (gl) {
+      resizeCanvas();
+      const cols = 72;
+      const rows = 48;
+      const positions = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const u = (c / (cols - 1)) * 2 - 1;
+          const v = (r / (rows - 1)) * 2 - 1;
+          positions.push(u, v);
+        }
+      }
+
+      const vShaderSrc = `
+        attribute vec2 aPos;
+        uniform float uTime;
+        uniform vec2 uPointer;
+        uniform float uPulse;
+        uniform int uMode;
+        varying float vEnergy;
+
+        void main() {
+          vec2 p = aPos;
+          float dist = length(p - uPointer);
+          float ripple = sin(dist * 7.0 - uTime * 2.4) * exp(-dist * 1.4);
+          float z = 0.0;
+          if (uMode == 0) {
+            z = sin(p.x * 3.2 + uTime) * cos(p.y * 2.8 - uTime * 0.8) * 0.35 + ripple * (0.25 + uPulse);
+          } else {
+            float angle = atan(p.y - uPointer.y, p.x - uPointer.x) + uTime * 0.6;
+            z = cos(angle * 3.0 - dist * 4.0) * 0.35 + ripple * (0.3 + uPulse);
+          }
+          vEnergy = clamp(0.5 + z * 1.3 + uPulse * 0.4, 0.0, 1.0);
+          gl_Position = vec4(p.x * (1.0 + z * 0.12), p.y * (1.0 + z * 0.12), z, 1.0);
+          gl_PointSize = 2.2 + vEnergy * 3.2 + uPulse * 2.0;
+        }
+      `;
+
+      const fShaderSrc = `
+        precision mediump float;
+        varying float vEnergy;
+
+        void main() {
+          vec2 c = gl_PointCoord - vec2(0.5);
+          float d = length(c);
+          if (d > 0.5) discard;
+          float alpha = smoothstep(0.5, 0.05, d) * (0.25 + vEnergy * 0.65);
+          vec3 colA = vec3(0.22, 0.74, 0.97);
+          vec3 colB = vec3(0.51, 0.55, 0.97);
+          vec3 color = mix(colA, colB, vEnergy);
+          gl_FragColor = vec4(color, alpha);
+        }
+      `;
+
+      function compileShader(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        return s;
+      }
+
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vShaderSrc));
+      gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fShaderSrc));
+      gl.linkProgram(prog);
+      gl.useProgram(prog);
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+      const aPosLoc = gl.getAttribLocation(prog, "aPos");
+      gl.enableVertexAttribArray(aPosLoc);
+      gl.vertexAttribPointer(aPosLoc, 2, gl.FLOAT, false, 0, 0);
+
+      const uTimeLoc = gl.getUniformLocation(prog, "uTime");
+      const uPointerLoc = gl.getUniformLocation(prog, "uPointer");
+      const uPulseLoc = gl.getUniformLocation(prog, "uPulse");
+      const uModeLoc = gl.getUniformLocation(prog, "uMode");
+
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      const start = performance.now();
+      function render(now) {
+        const t = (now - start) * 0.001;
+        pulseBoost = Math.max(0, pulseBoost - 0.015);
+        gl.clearColor(0.02, 0.03, 0.06, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform1f(uTimeLoc, t);
+        gl.uniform2f(uPointerLoc, pointer.x, pointer.y);
+        gl.uniform1f(uPulseLoc, pulseBoost);
+        gl.uniform1i(uModeLoc, shaderMode);
+        gl.drawArrays(gl.POINTS, 0, cols * rows);
+        requestAnimationFrame(render);
+      }
+      requestAnimationFrame(render);
+    }
+
+    // --- Tiers & Checkout Modal ---
+    const tierGrid = document.getElementById("tierGrid");
+    const modal = document.getElementById("checkoutModal");
+    const modalTitle = document.getElementById("modalTitle");
+    const toWallet = document.getElementById("toWallet");
+    const usdcAmt = document.getElementById("usdcAmt");
+    const modalStatus = document.getElementById("modalStatus");
+    const modalReceipt = document.getElementById("modalReceipt");
+    const netPill = document.getElementById("netPill");
+    const acctPill = document.getElementById("acctPill");
+
+    let activeAccount = null;
+
+    function openModal(title, price) {
+      modalTitle.textContent = `Checkout — ${title}`;
+      if (/^0x[a-fA-F0-9]{40}$/.test(CONFIG.merchantWallet)) {
+        toWallet.value = CONFIG.merchantWallet;
+      }
+      if (price) usdcAmt.value = price;
+      modalStatus.className = "status";
+      modalReceipt.className = "receipt";
+      modal.classList.add("open");
+    }
+
+    CONFIG.tiers.forEach((tier) => {
+      const card = document.createElement("div");
+      card.className = "tier" + (tier.featured ? " featured" : "");
+      card.innerHTML = `
+        <div>
+          <div class="tier-name">${tier.name}</div>
+          <div class="tier-price">$${tier.price} <span style="font-size:13px;color:#94a3b8;">USDC</span></div>
+          <p class="tier-desc">${tier.desc}</p>
+        </div>
+        <button class="${tier.featured ? "btn-primary" : "btn-ghost"}" type="button">Select &amp; Pay USDC</button>
+      `;
+      card.querySelector("button").onclick = () => openModal(tier.name, tier.price);
+      tierGrid.appendChild(card);
+    });
+
+    document.getElementById("pulseBtn").onclick = () => { pulseBoost = 0.85; };
+    document.getElementById("modeBtn").onclick = (e) => {
+      shaderMode = shaderMode === 0 ? 1 : 0;
+      e.target.textContent = `Shader Mode: ${shaderMode === 0 ? "Wave" : "Vortex"}`;
+      pulseBoost = 0.5;
+    };
+    document.getElementById("openCheckoutHero").onclick = () => openModal("Sovereign Pro", "29.00");
+    document.getElementById("closeModalBtn").onclick = () => modal.classList.remove("open");
+
+    function setModalStatus(type, msg) {
+      modalStatus.className = "status show " + type;
+      modalStatus.textContent = msg;
+    }
+
+    async function refreshWallet() {
+      if (!window.ethereum) return;
+      const chainId = await window.ethereum.request({ method: "eth_chainId" });
+      netPill.textContent = chainId === CONFIG.baseChainIdHex ? "Base (8453)" : `Chain ${chainId}`;
+      const accts = await window.ethereum.request({ method: "eth_accounts" });
+      if (accts && accts[0]) {
+        activeAccount = accts[0];
+        acctPill.textContent = `${activeAccount.slice(0, 6)}...${activeAccount.slice(-4)}`;
+      }
+    }
+
+    document.getElementById("connectWalletBtn").onclick = async () => {
+      if (!window.ethereum) return setModalStatus("err", "No injected wallet found.");
+      try {
+        const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
+        activeAccount = accts[0];
+        await refreshWallet();
+        setModalStatus("ok", `Connected ${activeAccount}`);
+      } catch (e) {
+        setModalStatus("err", e.message || "Connection cancelled.");
+      }
+    };
+
+    document.getElementById("switchBaseBtn").onclick = async () => {
+      if (!window.ethereum) return setModalStatus("err", "No injected wallet found.");
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: CONFIG.baseChainIdHex }]
+        });
+        await refreshWallet();
+        setModalStatus("ok", "Switched to Base Mainnet.");
+      } catch (e) {
+        if (e.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [CONFIG.baseChainParams]
+          });
+          await refreshWallet();
+        } else {
+          setModalStatus("err", e.message || "Switch failed.");
+        }
+      }
+    };
+
+    document.getElementById("sendUsdcBtn").onclick = async () => {
+      if (!window.ethereum) return setModalStatus("err", "No injected wallet found.");
+      if (!activeAccount) {
+        const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
+        activeAccount = accts[0];
+        await refreshWallet();
+      }
+      const recipient = toWallet.value.trim();
+      if (!/^0x[a-fA-F0-9]{40}$/.test(recipient)) {
+        return setModalStatus("err", "Enter a valid 0x Base receiving address.");
+      }
+      const parts = String(usdcAmt.value).trim().split(".");
+      const whole = parts[0] || "0";
+      const frac = (parts[1] || "").padEnd(CONFIG.usdcDecimals, "0").slice(0, CONFIG.usdcDecimals);
+      const rawAmt = BigInt(whole + frac);
+      if (rawAmt <= 0n) return setModalStatus("err", "Amount must be greater than 0.");
+
+      const data = "0xa9059cbb" +
+        recipient.toLowerCase().replace(/^0x/, "").padStart(64, "0") +
+        rawAmt.toString(16).padStart(64, "0");
+
+      try {
+        setModalStatus("warn", "Confirm USDC transfer in wallet...");
+        const txHash = await window.ethereum.request({
+          method: "eth_sendTransaction",
+          params: [{ from: activeAccount, to: CONFIG.usdcAddress, data }]
+        });
+        setModalStatus("ok", "Payment transaction submitted!");
+        modalReceipt.className = "receipt show";
+        modalReceipt.innerHTML = `<div><strong>To:</strong> ${recipient}</div><div><strong>Tx:</strong> <a href="https://basescan.org/tx/${txHash}" target="_blank" rel="noopener">${txHash}</a></div>`;
+      } catch (e) {
+        setModalStatus("err", e.message || "Transaction rejected.");
+      }
+    };
+
+    refreshWallet();
+  </script>
+</body>
+</html>
